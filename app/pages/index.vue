@@ -1,80 +1,70 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { defineLocalBusiness, useSchemaOrg, defineWebPage, defineWebSite } from '#imports'
+
+/**
+ * BRAVO CONSTRUCTION - NUXT 4 LANDING PAGE
+ * Professionally designed for a high-end Fresno construction company.
+ * Focus: Custom Homes, Kitchen & Bathroom Remodeling.
+ */
 
 definePageMeta({
   colorMode: 'light'
 })
 
-const { data: live } = await useFetch('/api/info.json', {
+// 1. DATA FETCHING & NORMALIZATION
+const { data: liveData } = await useFetch('/api/info.json', {
   default: () => null
 })
 
-const b = computed(() => live.value || {
-  longitude: -119.69739919999999,
-  title: "Bravo Construction",
-  categories: [
-    "Construction company",
-    "Bathroom remodeler",
-    "Custom home builder",
-    "Home builder",
-    "Kitchen remodeler"
-  ],
-  category: "Construction company",
-  address: "2274 S Preuss Ave, Fresno, CA 93727",
-  open_hours: {
-    "Friday": ["6 AM–9 PM"],
-    "Monday": ["6 AM–9 PM"],
-    "Saturday": ["6 AM–9 PM"],
-    "Sunday": ["6 AM–9 PM"],
-    "Thursday": ["6 AM–9 PM"],
-    "Tuesday": ["6 AM–9 PM"],
-    "Wednesday": ["6 AM–9 PM"]
-  },
-  phone: "(888) 213-9359",
-  review_count: 6,
-  review_rating: 5,
-  latitude: 36.719399599999996,
-  thumbnail: "https://lh3.googleusercontent.com/grass-cs/AL4_8WgQS34NGc9BsLtebM7Sd5de_KQ5zxqRxszGda-6U_IHTDg6k2xkWq81MRqpGQpcLuMEOongvtlXyza4c76ibEu8NdknelqdVj-cdREzYNZSE0jj-gOjI4LHvgtUKWYuDxlVqpmP=w478-h240-k-no",
-  complete_address: {
-    borough: "Roosevelt",
-    street: "2274 S Preuss Ave",
-    city: "Fresno",
-    postal_code: "93727",
-    state: "California",
-    country: "US"
-  },
-  about: [
-    {
-      id: "accessibility",
-      name: "Accessibility",
-      options: [
-        { name: "Wheelchair accessible entrance", enabled: true },
-        { name: "Wheelchair accessible parking lot", enabled: true }
-      ]
-    }
-  ],
-  user_reviews: [
-    {
-      Name: "Ken Brown",
-      ProfilePicture: "https://lh3.googleusercontent.com/a-/ALV-UjUDDPfHJipT1kCZbpZkVmyejqCvfGMAqMOnpe9iusqrOQU2uzb7=s120-c-rp-mo-br100",
-      Rating: 5,
-      Description: "Great builder",
-      When: "3 years ago",
-      review_id: "ChdDSUhNMG9nS0VJQ0FnSURKbEp2Um9RRRAB",
-      published_at: "2023-07-11T14:11:04.056941Z"
-    },
-    {
-      Name: "Jaime Molina",
-      ProfilePicture: "https://lh3.googleusercontent.com/a/ACg8ocLQAiDoDnrKAuiR6IEp-98kTv13uKbyymE4SsLChPwna8Z9WQ=s120-c-rp-mo-br100",
-      Rating: 5,
-      Description: "",
-      When: "3 years ago",
-      review_id: "ChZDSUhNMG9nS0VJQ0FnSURCX2QtSVV3EAE",
-      published_at: "2023-01-27T01:39:00.589466Z"
-    }
-  ]
+const b = computed(() => liveData.value)
+
+// Utility Helpers
+const cleanString = (val: unknown): string => {
+  if (typeof val !== 'string') return ''
+  const trimmed = val.trim().replace(/\s+/g, ' ')
+  return (!trimmed || trimmed.toLowerCase() === 'n/a') ? '' : trimmed
+}
+
+const safeArray = <T>(val: unknown): T[] => Array.isArray(val) ? val as T[] : []
+const safeNumber = (val: unknown): number | null => {
+  if (val === null || val === undefined || val === '') return null
+  const num = Number(val)
+  return Number.isFinite(num) ? num : null
+}
+
+const formatDate = (dateStr: string) => {
+  if (!dateStr) return ''
+  try {
+    return new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date(dateStr))
+  } catch {
+    return ''
+  }
+}
+
+// Business Specifics
+const businessName = computed(() => cleanString(b.value?.title) || 'Bravo Construction')
+const category = computed(() => cleanString(b.value?.category) || 'Construction Company')
+const phone = computed(() => cleanString(b.value?.phone))
+const address = computed(() => cleanString(b.value?.address))
+const city = computed(() => cleanString(b.value?.complete_address?.city) || 'Fresno')
+const rating = computed(() => safeNumber(b.value?.review_rating) || 5)
+const reviewCount = computed(() => safeNumber(b.value?.review_count) || 0)
+
+// Service Logic
+const services = computed(() => {
+  const cats = safeArray<string>(b.value?.categories)
+  if (cats.length > 0) return cats
+  return ['Custom Home Building', 'Kitchen Remodeling', 'Bathroom Remodeling', 'General Construction']
 })
 
+// Reviews Logic
+const reviews = computed(() => {
+  const raw = [...safeArray<any>(b.value?.user_reviews), ...safeArray<any>(b.value?.user_reviews_extended)]
+  const unique = Array.from(new Map(raw.filter(r => r && (r.Description || r.text_original)).map(r => [r.review_id, r])).values())
+  return unique.slice(0, 6)
+})
+
+// 2. SEO & META
 useHead({
   htmlAttrs: {
     lang: 'en',
@@ -82,17 +72,19 @@ useHead({
   }
 })
 
+const seoTitle = `${businessName.value} | ${category.value} in ${city.value}`
+const seoDesc = `Professional ${category.value.toLowerCase()} serving ${city.value}. Specializing in ${services.value.slice(0, 3).join(', ')}. Rated ${rating.value} stars based on ${reviewCount.value} reviews.`
+
 useSeoMeta({
-  title: `${b.value?.title || 'Bravo Construction'} | Construction & Remodeling in Fresno`,
-  description: `Professional construction services, custom home building, kitchen & bathroom remodeling in Fresno, CA. Contact Bravo Construction at ${b.value?.phone || '(888) 213-9359'}.`,
-  ogTitle: `${b.value?.title || 'Bravo Construction'} | Construction & Remodeling in Fresno`,
-  ogDescription: `Professional construction services, custom home building, kitchen & bathroom remodeling in Fresno, CA.`,
+  title: seoTitle,
+  description: seoDesc,
+  ogTitle: seoTitle,
+  ogDescription: seoDesc,
   ogType: 'website',
   twitterCard: 'summary_large_image',
-  twitterTitle: `${b.value?.title || 'Bravo Construction'}`,
-  twitterDescription: `Professional construction services, custom home building, kitchen & bathroom remodeling in Fresno, CA.`
 })
 
+// MANDATORY OG DECLARATIONS
 defineOgImage(
   'BusinessInfo.takumi',
   {},
@@ -113,484 +105,413 @@ defineOgImage(
   }
 )
 
+// STRUCTURED DATA
 useSchemaOrg([
-  defineWebPage({
-    name: b.value?.title || 'Bravo Construction'
-  }),
-  defineWebSite({
-    name: b.value?.title || 'Bravo Construction'
-  }),
+  defineWebSite({ name: businessName.value }),
+  defineWebPage(),
   defineLocalBusiness({
-    name: b.value?.title || 'Bravo Construction',
-    image: b.value?.thumbnail || undefined,
-    telephone: b.value?.phone || undefined,
+    name: businessName.value,
     address: {
-      '@type': 'PostalAddress',
-      streetAddress: b.value?.complete_address?.street || '',
-      addressLocality: b.value?.complete_address?.city || 'Fresno',
-      addressRegion: b.value?.complete_address?.state || 'CA',
-      postalCode: b.value?.complete_address?.postal_code || '',
-      addressCountry: b.value?.complete_address?.country || 'US'
+      streetAddress: b.value?.complete_address?.street,
+      addressLocality: b.value?.complete_address?.city,
+      addressRegion: b.value?.complete_address?.state,
+      postalCode: b.value?.complete_address?.postal_code,
+      addressCountry: b.value?.complete_address?.country,
     },
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: b.value?.latitude || 36.7193996,
-      longitude: b.value?.longitude || -119.6973992
-    }
+    geo: b.value?.latitude && b.value?.longitude ? {
+      latitude: b.value.latitude,
+      longitude: b.value.longitude,
+    } : undefined,
+    telephone: phone.value,
+    aggregateRating: reviewCount.value > 0 ? {
+      ratingValue: rating.value,
+      reviewCount: reviewCount.value,
+    } : undefined,
   })
 ])
 
-const mobileMenuOpen = ref(false)
-const todayWeekday = ref('')
+// 3. UI STATE
+const isMenuOpen = ref(false)
+const isMounted = ref(false)
+const todayDay = ref('')
 
-onMounted(() => {
-  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-  todayWeekday.value = days[new Date().getDay()]
-})
-
-const contactForm = ref({
+// Form State
+const formStatus = ref<'idle' | 'sending' | 'success' | 'error'>('idle')
+const form = reactive({
   name: '',
   email: '',
   phone: '',
   message: '',
-  website: '' // honeypot
+  website: '' // Honeypot
 })
 
-const contactStatus = ref<'idle' | 'success'>('idle')
-const contactError = ref('')
+onMounted(() => {
+  isMounted.value = true
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  todayDay.value = days[new Date().getDay()]
+})
 
-function handleContactSubmit() {
-  if (contactForm.value.website) {
-    contactStatus.value = 'success'
+const handleContact = () => {
+  if (form.website) {
+    formStatus.value = 'success'
     return
   }
 
-  if (!contactForm.value.name.trim() || !contactForm.value.email.trim() || !contactForm.value.message.trim()) {
-    contactError.value = 'Please fill out all required fields.'
-    return
-  }
+  if (!form.name || !form.email || !form.message) return
 
-  contactError.value = ''
-  const recipient = 'info@bravoconstruction.local' // fallback if emails missing
-  const subject = encodeURIComponent(`Enquiry from ${contactForm.value.name} via the website`)
+  formStatus.value = 'sending'
+  
+  const recipient = 'info@bravo-construction.com' // Fallback if no email in JSON
+  const subject = encodeURIComponent(`Enquiry from ${form.name} via Bravo Construction Website`)
   const body = encodeURIComponent(
-    `Name: ${contactForm.value.name}\nEmail: ${contactForm.value.email}\nPhone: ${contactForm.value.phone || 'N/A'}\n\nMessage:\n${contactForm.value.message}`
+    `Name: ${form.name}\n` +
+    `Email: ${form.email}\n` +
+    `Phone: ${form.phone || 'Not provided'}\n\n` +
+    `Message:\n${form.message}`
   )
 
   window.location.href = `mailto:${recipient}?subject=${subject}&body=${body}`
-  contactStatus.value = 'success'
+  
+  setTimeout(() => {
+    formStatus.value = 'success'
+  }, 1000)
 }
 
-const cleanString = (val: unknown) => typeof val === 'string' ? val.trim() : ''
-const currentYear = new Date().getFullYear()
+const navLinks = [
+  { label: 'About', to: '#about' },
+  { label: 'Services', to: '#services' },
+  { label: 'Gallery', to: '#gallery' },
+  { label: 'Reviews', to: '#reviews' },
+  { label: 'Contact', to: '#contact' },
+]
+
+// Image deduction
+const heroImage = "https://images.unsplash.com/photo-1541913080-2144672a00ae?q=80&w=2070&auto=format&fit=crop"
+const constructionStock = [
+  "https://images.unsplash.com/photo-1581094794329-c8112a89af12?q=80&w=800&auto=format&fit=crop",
+  "https://images.unsplash.com/photo-1503387762-592dea58ef21?q=80&w=800&auto=format&fit=crop",
+  "https://images.unsplash.com/photo-1484154218962-a197022b5858?q=80&w=800&auto=format&fit=crop"
+]
 </script>
 
 <template>
-  <div class="min-h-dvh bg-stone-50 text-stone-900 font-sans antialiased selection:bg-amber-500 selection:text-white" style="--brand: #d97706; --brand-dark: #b45309; --brand-soft: #fef3c7; --brand-ink: #78350f;">
-    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:p-4 focus:bg-white focus:text-stone-900">
-      Skip to content
-    </a>
-
-    <!-- Header -->
-    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-stone-200">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
-        <a href="#" class="text-xl font-bold tracking-tight text-stone-900 flex items-center gap-2">
-          <UIcon name="i-lucide-hard-hat" class="size-6 text-(--brand)" />
-          <span>{{ b?.title || 'Bravo Construction' }}</span>
-        </a>
-
-        <!-- Desktop Navigation -->
-        <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-stone-600">
-          <a href="#about" class="hover:text-stone-900 transition-colors">About</a>
-          <a href="#services" class="hover:text-stone-900 transition-colors">Services</a>
-          <a href="#highlights" class="hover:text-stone-900 transition-colors">Highlights</a>
-          <a href="#reviews" class="hover:text-stone-900 transition-colors">Reviews</a>
-          <a href="#hours" class="hover:text-stone-900 transition-colors">Hours</a>
-          <a href="#contact" class="hover:text-stone-900 transition-colors">Contact</a>
-        </nav>
-
-        <div class="hidden md:flex items-center gap-4">
-          <a v-if="b?.phone" :href="`tel:${b.phone}`" class="flex items-center gap-2 text-sm font-semibold text-stone-900 bg-stone-100 hover:bg-stone-200 px-4 py-2.5 rounded-full transition-colors">
-            <UIcon name="i-lucide-phone" class="size-4 text-(--brand)" />
-            <span>{{ b.phone }}</span>
-          </a>
-          <a href="#contact" class="bg-(--brand) hover:bg-(--brand-dark) text-white text-sm font-medium px-5 py-2.5 rounded-full shadow-xs transition-colors">
-            Get in Touch
-          </a>
+  <div class="min-h-screen bg-white font-sans text-slate-900 selection:bg-slate-200" 
+       :style="{ 
+         '--brand': '#0f172a', 
+         '--brand-dark': '#020617', 
+         '--brand-soft': '#f1f5f9', 
+         '--brand-ink': '#1e293b' 
+       }">
+    
+    <!-- HEADER -->
+    <header class="sticky top-0 z-50 border-b border-slate-100 bg-white/90 backdrop-blur-md">
+      <nav class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+        <div class="flex items-center gap-2">
+          <span class="text-xl font-bold tracking-tight text-(--brand)">
+            {{ businessName }}
+          </span>
         </div>
 
-        <!-- Mobile Menu Button -->
-        <button 
-          class="md:hidden p-2 rounded-lg text-stone-700 hover:bg-stone-100 focus:outline-hidden focus:ring-2 focus:ring-(--brand)"
-          @click="mobileMenuOpen = !mobileMenuOpen"
-          aria-expanded="mobileMenuOpen"
-          aria-controls="mobile-menu"
-          aria-label="Toggle navigation menu"
-        >
-          <UIcon :name="mobileMenuOpen ? 'i-lucide-x' : 'i-lucide-menu'" class="size-6" />
+        <!-- Desktop Nav -->
+        <div class="hidden items-center gap-8 md:flex">
+          <a v-for="link in navLinks" 
+             :key="link.to" 
+             :href="link.to" 
+             class="text-sm font-medium text-slate-600 transition-colors hover:text-(--brand)">
+            {{ link.label }}
+          </a>
+          <UButton :to="'#contact'" size="md" color="black" class="rounded-full px-6">
+            Get an Estimate
+          </UButton>
+        </div>
+
+        <!-- Mobile Menu Toggle -->
+        <button class="md:hidden p-2 text-slate-600" 
+                @click="isMenuOpen = !isMenuOpen"
+                aria-label="Toggle menu"
+                :aria-expanded="isMenuOpen">
+          <UIcon :name="isMenuOpen ? 'i-lucide-x' : 'i-lucide-menu'" class="size-6" />
         </button>
-      </div>
+      </nav>
 
       <!-- Mobile Menu -->
-      <div v-if="mobileMenuOpen" id="mobile-menu" class="md:hidden bg-white border-b border-stone-200 px-4 pt-2 pb-6 space-y-3">
-        <a href="#about" class="block py-2 text-base font-medium text-stone-700 hover:text-stone-900" @click="mobileMenuOpen = false">About</a>
-        <a href="#services" class="block py-2 text-base font-medium text-stone-700 hover:text-stone-900" @click="mobileMenuOpen = false">Services</a>
-        <a href="#highlights" class="block py-2 text-base font-medium text-stone-700 hover:text-stone-900" @click="mobileMenuOpen = false">Highlights</a>
-        <a href="#reviews" class="block py-2 text-base font-medium text-stone-700 hover:text-stone-900" @click="mobileMenuOpen = false">Reviews</a>
-        <a href="#hours" class="block py-2 text-base font-medium text-stone-700 hover:text-stone-900" @click="mobileMenuOpen = false">Hours</a>
-        <a href="#contact" class="block py-2 text-base font-medium text-stone-700 hover:text-stone-900" @click="mobileMenuOpen = false">Contact</a>
-        <div class="pt-4 flex flex-col gap-3">
-          <a v-if="b?.phone" :href="`tel:${b.phone}`" class="flex items-center justify-center gap-2 text-sm font-semibold text-stone-900 bg-stone-100 py-3 rounded-xl">
-            <UIcon name="i-lucide-phone" class="size-4 text-(--brand)" />
-            <span>{{ b.phone }}</span>
-          </a>
-          <a href="#contact" class="w-full text-center bg-(--brand) text-white font-medium py-3 rounded-xl shadow-xs" @click="mobileMenuOpen = false">
-            Get in Touch
-          </a>
+      <Transition 
+        enter-active-class="transition duration-200 ease-out"
+        enter-from-class="translate-y-[-10px] opacity-0"
+        enter-to-class="translate-y-0 opacity-100"
+        leave-active-class="transition duration-150 ease-in"
+        leave-from-class="translate-y-0 opacity-100"
+        leave-to-class="translate-y-[-10px] opacity-0">
+        <div v-if="isMenuOpen" class="border-b border-slate-100 bg-white p-4 md:hidden">
+          <div class="flex flex-col gap-4">
+            <a v-for="link in navLinks" 
+               :key="link.to" 
+               :href="link.to" 
+               @click="isMenuOpen = false"
+               class="text-lg font-medium text-slate-700">
+              {{ link.label }}
+            </a>
+            <UButton :to="'tel:' + phone" block size="lg" color="black">
+              Call {{ phone }}
+            </UButton>
+          </div>
         </div>
-      </div>
+      </Transition>
     </header>
 
     <main id="main-content">
-      <!-- Hero Section -->
-      <section class="relative bg-stone-900 text-white overflow-hidden py-24 lg:py-32">
-        <div class="absolute inset-0 opacity-30 mix-blend-overlay">
-          <img 
-            v-if="b?.thumbnail" 
-            :src="b.thumbnail" 
-            alt="Construction background" 
-            class="w-full h-full object-cover" 
-            referrerpolicy="no-referrer"
-            loading="eager"
-            fetchpriority="high"
-          />
-          <div v-else class="w-full h-full bg-stone-800" />
-        </div>
-        <div class="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-900/60 to-transparent" />
-
-        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="max-w-3xl space-y-6">
-            <div class="inline-flex items-center gap-2 bg-amber-500/20 text-amber-300 border border-amber-500/30 px-3 py-1 rounded-full text-xs font-medium tracking-wide uppercase">
-              <UIcon name="i-lucide-award" class="size-3.5" />
-              <span>{{ b?.category || 'Professional Construction Services' }}</span>
-            </div>
-
-            <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-balance">
-              {{ b?.title || 'Bravo Construction' }}
-            </h1>
-
-            <p class="text-lg sm:text-xl text-stone-300 text-balance leading-relaxed">
-              Delivering expert craftsmanship for residential and commercial projects in {{ b?.complete_address?.city || 'Fresno' }} and surrounding areas. From custom home building to kitchen and bathroom remodeling.
-            </p>
-
-            <div class="flex flex-wrap items-center gap-4 pt-4">
-              <a href="#contact" class="bg-(--brand) hover:bg-(--brand-dark) text-white font-semibold px-8 py-4 rounded-xl shadow-lg transition-all transform hover:-translate-y-0.5">
-                Request a Consultation
-              </a>
-              <a v-if="b?.phone" :href="`tel:${b.phone}`" class="flex items-center gap-3 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white font-semibold px-6 py-4 rounded-xl transition-all">
-                <UIcon name="i-lucide-phone" class="size-5 text-amber-400" />
-                <span>{{ b.phone }}</span>
-              </a>
-            </div>
-
-            <div v-if="b?.review_rating" class="pt-6 flex items-center gap-3 text-sm text-stone-300">
-              <div class="flex items-center text-amber-400">
-                <UIcon v-for="i in 5" :key="i" name="i-lucide-star" class="size-4 fill-current" />
+      <!-- HERO SECTION -->
+      <section class="relative overflow-hidden pt-12 pb-20 lg:pt-24 lg:pb-32">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div class="grid items-center gap-12 lg:grid-cols-2">
+            <div class="max-w-2xl animate-fade-in">
+              <div class="mb-4 flex items-center gap-2">
+                <UBadge color="primary" variant="soft" class="rounded-full">
+                  {{ category }}
+                </UBadge>
+                <div v-if="reviewCount > 0" class="flex items-center gap-1 text-sm font-medium text-slate-600">
+                  <UIcon name="i-lucide-star" class="size-4 text-amber-400 fill-amber-400" />
+                  <span>{{ rating }} ({{ reviewCount }} Reviews)</span>
+                </div>
               </div>
-              <span class="font-bold text-white">{{ b.review_rating }.0</span>
-              <span class="text-stone-400">({{ b.review_count || 0 }} verified customer reviews)</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Highlights / Trust Bar -->
-      <section id="highlights" class="bg-white border-b border-stone-200 py-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-            <div class="space-y-1 p-4 rounded-xl bg-stone-50 border border-stone-100">
-              <div class="text-2xl font-bold text-stone-900 flex items-center justify-center gap-1">
-                <UIcon name="i-lucide-star" class="size-5 text-amber-500 fill-amber-500" />
-                <span>{{ b?.review_rating || '5.0' }}</span>
-              </div>
-              <p class="text-xs text-stone-500 font-medium uppercase tracking-wider">Top Rated Quality</p>
-            </div>
-
-            <div class="space-y-1 p-4 rounded-xl bg-stone-50 border border-stone-100">
-              <div class="text-2xl font-bold text-stone-900">
-                {{ b?.review_count || '6+' }}
-              </div>
-              <p class="text-xs text-stone-500 font-medium uppercase tracking-wider">Satisfied Clients</p>
-            </div>
-
-            <div class="space-y-1 p-4 rounded-xl bg-stone-50 border border-stone-100">
-              <div class="text-2xl font-bold text-stone-900 truncate">
-                {{ b?.complete_address?.city || 'Fresno, CA' }}
-              </div>
-              <p class="text-xs text-stone-500 font-medium uppercase tracking-wider">Local Service Area</p>
-            </div>
-
-            <div class="space-y-1 p-4 rounded-xl bg-stone-50 border border-stone-100">
-              <div class="text-2xl font-bold text-stone-900 flex items-center justify-center gap-1">
-                <UIcon name="i-lucide-shield-check" class="size-5 text-emerald-600" />
-                <span>Verified</span>
-              </div>
-              <p class="text-xs text-stone-500 font-medium uppercase tracking-wider">Trusted Partner</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- About Section -->
-      <section id="about" class="py-20 lg:py-28 bg-white">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-            <div class="space-y-6">
-              <div class="inline-flex items-center gap-2 bg-(--brand-soft) text-(--brand-ink) px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide">
-                About Our Company
-              </div>
-              <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900">
-                Dedicated craftsmanship and dependable construction solutions
-              </h2>
-              <p class="text-stone-600 leading-relaxed">
-                {{ b?.title || 'Bravo Construction' }} provides exceptional construction, home building, and remodeling services centered around quality workmanship and client satisfaction. Located in {{ b?.complete_address?.city || 'Fresno' }}, we pride ourselves on turning your vision into structural reality.
+              <h1 class="text-pretty text-4xl font-extrabold tracking-tight text-slate-900 sm:text-6xl">
+                Building Your Vision with <span class="text-(--brand)">Excellence</span> in {{ city }}
+              </h1>
+              <p class="mt-6 text-lg leading-8 text-slate-600 text-pretty">
+                Bravo Construction is your trusted partner for high-quality custom homes and premium remodels. From kitchens to full builds, we bring expert craftsmanship to every corner of your home.
               </p>
-
-              <div v-if="b?.complete_address" class="border-l-2 border-(--brand) pl-4 py-2 text-sm text-stone-600 space-y-1">
-                <p class="font-semibold text-stone-900">Office Location:</p>
-                <p>{{ b.complete_address.street }}, {{ b.complete_address.city }}, {{ b.complete_address.state }} {{ b.complete_address.postal_code }}</p>
-              </div>
-
-              <!-- Accessibility features -->
-              <div v-if="b?.about && b.about.length > 0" class="pt-4">
-                <h3 class="text-sm font-semibold text-stone-900 mb-3 uppercase tracking-wider">Accessibility Features</h3>
-                <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <template v-for="group in b.about" :key="group.id">
-                    <li v-for="opt in group.options" :key="opt.name" class="flex items-center gap-2 text-sm text-stone-700">
-                      <UIcon name="i-lucide-check-circle-2" class="size-4 text-emerald-600 shrink-0" />
-                      <span>{{ opt.name }}</span>
-                    </li>
-                  </template>
-                </ul>
+              <div class="mt-10 flex flex-wrap gap-4">
+                <UButton :to="'#contact'" size="xl" class="rounded-full bg-(--brand) px-8 text-white hover:bg-(--brand-dark)">
+                  Start Your Project
+                </UButton>
+                <UButton v-if="phone" :to="'tel:' + phone" size="xl" variant="outline" class="rounded-full border-slate-200 px-8">
+                  Call {{ phone }}
+                </UButton>
               </div>
             </div>
-
-            <div class="relative">
-              <div class="aspect-4/3 rounded-2xl overflow-hidden shadow-xl bg-stone-200">
+            <div class="relative lg:ml-auto">
+              <div class="aspect-[4/3] overflow-hidden rounded-2xl shadow-2xl lg:aspect-square">
                 <img 
-                  v-if="b?.thumbnail" 
-                  :src="b.thumbnail" 
-                  alt="Construction project preview" 
-                  class="w-full h-full object-cover"
+                  :src="b?.thumbnail || heroImage" 
+                  :alt="businessName"
+                  class="h-full w-full object-cover"
+                  fetchpriority="high"
+                  loading="eager"
                   referrerpolicy="no-referrer"
-                  loading="lazy"
+                  @error="(e) => (e.target as HTMLImageElement).src = heroImage"
                 />
-                <div v-else class="w-full h-full flex items-center justify-center text-stone-400">
-                  <UIcon name="i-lucide-building-2" class="size-16" />
-                </div>
               </div>
-              <div class="absolute -bottom-6 -left-6 bg-stone-900 text-white p-6 rounded-2xl shadow-xl hidden sm:block max-w-xs">
-                <div class="flex items-center gap-3 mb-2">
-                  <div class="p-2 bg-(--brand) rounded-lg text-white">
-                    <UIcon name="i-lucide-award" class="size-6" />
+              <!-- Floating Highlight Card -->
+              <div class="absolute -bottom-6 -left-6 hidden rounded-xl bg-white p-6 shadow-xl sm:block">
+                <div class="flex items-center gap-4">
+                  <div class="flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                    <UIcon name="i-lucide-check-circle" class="size-6" />
                   </div>
                   <div>
-                    <div class="font-bold">Top Rated</div>
-                    <div class="text-xs text-stone-400">Verified Quality</div>
+                    <p class="text-sm font-bold text-slate-900">Licensed & Insured</p>
+                    <p class="text-xs text-slate-500">Quality Guaranteed</p>
                   </div>
                 </div>
-                <p class="text-xs text-stone-300">Backed by 5-star client ratings and unwavering dedication to project success.</p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Services / Categories Section -->
-      <section id="services" class="py-20 lg:py-28 bg-stone-100 border-y border-stone-200">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="max-w-2xl mx-auto text-center space-y-4 mb-16">
-            <div class="inline-flex items-center gap-2 bg-(--brand-soft) text-(--brand-ink) px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide">
-              Our Expertise
+      <!-- HIGHLIGHTS BAR -->
+      <section class="bg-slate-50 py-12 border-y border-slate-100">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div class="grid grid-cols-2 gap-8 md:grid-cols-4">
+            <div class="text-center">
+              <p class="text-3xl font-bold text-(--brand)">{{ rating }}.0</p>
+              <p class="text-sm font-medium text-slate-500">Average Rating</p>
             </div>
-            <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900">
-              Professional Services & Specializations
-            </h2>
-            <p class="text-stone-600">
-              Explore our core categories and specialized construction capabilities tailored to your requirements.
+            <div class="text-center">
+              <p class="text-3xl font-bold text-(--brand)">{{ reviewCount }}</p>
+              <p class="text-sm font-medium text-slate-500">Happy Clients</p>
+            </div>
+            <div class="text-center">
+              <p class="text-3xl font-bold text-(--brand)">100%</p>
+              <p class="text-sm font-medium text-slate-500">Professional Service</p>
+            </div>
+            <div class="text-center">
+              <p class="text-3xl font-bold text-(--brand)">Fresno</p>
+              <p class="text-sm font-medium text-slate-500">Local Experts</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABOUT SECTION -->
+      <section id="about" class="scroll-mt-24 py-24">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div class="mx-auto max-w-3xl text-center">
+            <h2 class="text-base font-semibold leading-7 text-(--brand)">About Us</h2>
+            <p class="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              Building Fresno's Finest Homes
+            </p>
+            <p class="mt-6 text-lg leading-8 text-slate-600">
+              {{ b?.description || 'With a 5-star reputation, Bravo Construction has become a cornerstone of the Fresno community. Our approach combines traditional building values with modern design innovation, ensuring that every project—be it a small kitchen update or a complete custom home—receives the same meticulous attention to detail.' }}
             </p>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div v-for="cat in (b?.categories || ['Construction company', 'Bathroom remodeler', 'Custom home builder', 'Home builder', 'Kitchen remodeler'])" :key="cat" class="bg-white p-8 rounded-2xl shadow-xs border border-stone-200 flex flex-col justify-between hover:shadow-md transition-shadow">
-              <div class="space-y-4">
-                <div class="size-12 rounded-xl bg-(--brand-soft) text-(--brand-ink) flex items-center justify-center">
-                  <UIcon name="i-lucide-hammer" class="size-6" />
-                </div>
-                <h3 class="text-xl font-bold text-stone-900">{{ cat }}</h3>
-                <p class="text-stone-600 text-sm leading-relaxed">
-                  Professional {{ cat.toLowerCase() }} services delivered with strict adherence to safety, timeline, and superior construction standards.
-                </p>
+          <div class="mt-16 grid gap-8 md:grid-cols-3">
+            <div class="rounded-2xl border border-slate-100 p-8 transition-shadow hover:shadow-lg">
+              <UIcon name="i-lucide-home" class="size-8 text-(--brand) mb-4" />
+              <h3 class="text-lg font-bold">Custom Homes</h3>
+              <p class="mt-2 text-slate-600">We specialize in building unique residences that reflect your lifestyle and aesthetic preferences perfectly.</p>
+            </div>
+            <div class="rounded-2xl border border-slate-100 p-8 transition-shadow hover:shadow-lg">
+              <UIcon name="i-lucide-hammer" class="size-8 text-(--brand) mb-4" />
+              <h3 class="text-lg font-bold">Expert Remodeling</h3>
+              <p class="mt-2 text-slate-600">Transform your existing space with our expert kitchen, bathroom, and full-home remodeling services.</p>
+            </div>
+            <div class="rounded-2xl border border-slate-100 p-8 transition-shadow hover:shadow-lg">
+              <UIcon name="i-lucide-users" class="size-8 text-(--brand) mb-4" />
+              <h3 class="text-lg font-bold">Client Focused</h3>
+              <p class="mt-2 text-slate-600">Our 5-star rating isn't just about building; it's about the relationships we cultivate through honest communication.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SERVICES SECTION -->
+      <section id="services" class="scroll-mt-24 bg-slate-900 py-24 text-white">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div class="mb-16">
+            <h2 class="text-base font-semibold leading-7 text-slate-400">Our Expertise</h2>
+            <p class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Comprehensive Construction Solutions</p>
+          </div>
+          <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div v-for="service in services" :key="service" class="group relative overflow-hidden rounded-xl bg-slate-800 p-8 transition-colors hover:bg-slate-750">
+              <div class="mb-4 inline-flex size-10 items-center justify-center rounded-lg bg-(--brand) text-white group-hover:bg-white group-hover:text-slate-900 transition-colors">
+                <UIcon name="i-lucide-hard-hat" class="size-5" />
               </div>
-              <div class="pt-6 mt-6 border-t border-stone-100 flex items-center justify-between">
-                <a href="#contact" class="text-sm font-semibold text-(--brand) hover:text-(--brand-dark) flex items-center gap-1">
-                  <span>Inquire about this service</span>
-                  <UIcon name="i-lucide-arrow-right" class="size-4" />
-                </a>
+              <h3 class="text-xl font-bold">{{ service }}</h3>
+              <p class="mt-4 text-slate-400">Professional expertise in {{ service.toLowerCase() }} tailored for homeowners in the Fresno area.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- GALLERY SECTION -->
+      <section id="gallery" class="scroll-mt-24 py-24">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div class="mb-12 flex items-end justify-between">
+            <div>
+              <h2 class="text-base font-semibold text-(--brand)">Showcase</h2>
+              <p class="mt-2 text-3xl font-bold text-slate-900">Featured Projects</p>
+            </div>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div v-for="(img, idx) in constructionStock" :key="idx" 
+                 class="group relative aspect-[4/5] overflow-hidden rounded-2xl bg-slate-100">
+              <img :src="img" alt="Professional Construction Work" 
+                   class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                   loading="lazy" />
+              <div class="absolute inset-0 bg-linear-to-t from-black/60 to-transparent opacity-0 transition-opacity group-hover:opacity-100 flex items-end p-6">
+                <p class="text-sm font-medium text-white">Representative project quality</p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Why Choose Us -->
-      <section class="py-20 lg:py-28 bg-white">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="max-w-2xl mx-auto text-center space-y-4 mb-16">
-            <div class="inline-flex items-center gap-2 bg-(--brand-soft) text-(--brand-ink) px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide">
-              Why Choose Us
-            </div>
-            <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900">
-              Built on Trust & Proven Excellence
-            </h2>
-            <p class="text-stone-600">
-              Client feedback consistently highlights our reliability and professional standards.
-            </p>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div class="p-8 rounded-2xl bg-stone-50 border border-stone-200 space-y-4">
-              <div class="size-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                <UIcon name="i-lucide-thumbs-up" class="size-6" />
+      <!-- REVIEWS SECTION -->
+      <section id="reviews" class="scroll-mt-24 bg-slate-50 py-24">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div class="text-center mb-16">
+            <h2 class="text-base font-semibold text-(--brand)">Testimonials</h2>
+            <p class="mt-2 text-3xl font-bold text-slate-900">What Our Clients Say</p>
+            <div class="mt-4 flex justify-center items-center gap-2">
+              <div class="flex text-amber-400">
+                <UIcon v-for="i in 5" :key="i" name="i-lucide-star" class="size-6 fill-current" />
               </div>
-              <h3 class="text-lg font-bold text-stone-900">Great Builder Reputation</h3>
-              <p class="text-sm text-stone-600 leading-relaxed">
-                Reviewers frequently highlight our dependable service and professional approach to construction projects.
-              </p>
-            </div>
-
-            <div class="p-8 rounded-2xl bg-stone-50 border border-stone-200 space-y-4">
-              <div class="size-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                <UIcon name="i-lucide-map-pin" class="size-6" />
-              </div>
-              <h3 class="text-lg font-bold text-stone-900">Local Fresno Expertise</h3>
-              <p class="text-sm text-stone-600 leading-relaxed">
-                Proudly serving the Roosevelt and greater Fresno area with deep familiarity with local building requirements.
-              </p>
-            </div>
-
-            <div class="p-8 rounded-2xl bg-stone-50 border border-stone-200 space-y-4">
-              <div class="size-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                <UIcon name="i-lucide-clock" class="size-6" />
-              </div>
-              <h3 class="text-lg font-bold text-stone-900">Extended Availability</h3>
-              <p class="text-sm text-stone-600 leading-relaxed">
-                Available throughout the week to coordinate your scheduling needs and project consultations.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Mid-page CTA -->
-      <section class="py-16 bg-stone-900 text-white">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
-          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-balance">
-            Ready to start your next construction or remodeling project?
-          </h2>
-          <p class="text-stone-300 max-w-2xl mx-auto text-balance">
-            Contact Bravo Construction today to discuss your plans and get professional guidance from our expert team.
-          </p>
-          <div class="flex flex-wrap items-center justify-center gap-4 pt-2">
-            <a href="#contact" class="bg-(--brand) hover:bg-(--brand-dark) text-white font-semibold px-8 py-3.5 rounded-xl shadow-md transition-colors">
-              Send an Enquiry
-            </a>
-            <a v-if="b?.phone" :href="`tel:${b.phone}`" class="bg-white/10 hover:bg-white/20 text-white font-semibold px-8 py-3.5 rounded-xl transition-colors">
-              Call {{ b.phone }}
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <!-- Selected Reviews -->
-      <section id="reviews" class="py-20 lg:py-28 bg-stone-50 border-t border-stone-200">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
-            <div class="space-y-4">
-              <div class="inline-flex items-center gap-2 bg-(--brand-soft) text-(--brand-ink) px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide">
-                Client Testimonials
-              </div>
-              <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900">
-                Selected Reviews
-              </h2>
-              <p class="text-stone-600">
-                Read genuine feedback from clients who have partnered with us.
-              </p>
-            </div>
-            <div v-if="b?.review_rating" class="flex items-center gap-4 bg-white p-4 rounded-2xl shadow-xs border border-stone-200">
-              <div class="text-3xl font-extrabold text-stone-900">{{ b.review_rating }}.0</div>
-              <div>
-                <div class="flex text-amber-400">
-                  <UIcon v-for="i in 5" :key="i" name="i-lucide-star" class="size-4 fill-current" />
-                </div>
-                <div class="text-xs text-stone-500 font-medium mt-1">Based on {{ b.review_count || 0 }} reviews</div>
-              </div>
+              <span class="text-lg font-bold">{{ rating }}/5 based on {{ reviewCount }} reviews</span>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div v-for="rev in (b?.user_reviews || [])" :key="rev.review_id" class="bg-white p-8 rounded-2xl shadow-xs border border-stone-200 flex flex-col justify-between space-y-4">
-              <div class="space-y-4">
-                <div class="flex items-center justify-between">
-                  <div class="flex text-amber-400">
-                    <UIcon v-for="i in (rev.Rating || 5)" :key="i" name="i-lucide-star" class="size-4 fill-current" />
-                  </div>
-                  <span class="text-xs text-stone-400">{{ rev.When }}</span>
-                </div>
-                <p class="text-stone-700 text-sm leading-relaxed italic">
-                  "{{ cleanString(rev.text_original || rev.Description) || 'Great builder' }}"
-                </p>
-              </div>
-
-              <div class="flex items-center gap-3 pt-4 border-t border-stone-100">
-                <div class="size-10 rounded-full bg-stone-200 overflow-hidden flex items-center justify-center font-bold text-stone-700 text-sm">
-                  <img v-if="rev.ProfilePicture" :src="rev.ProfilePicture" :alt="rev.Name" class="w-full h-full object-cover" referrerpolicy="no-referrer" loading="lazy" />
-                  <span v-else>{{ rev.Name?.charAt(0) || 'U' }}</span>
-                </div>
+          <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <div v-for="review in reviews" :key="review.review_id" class="rounded-2xl bg-white p-8 shadow-sm border border-slate-100 flex flex-col h-full">
+              <div class="flex items-center gap-4 mb-6">
+                <UAvatar :src="review.ProfilePicture" :alt="review.Name" size="md" />
                 <div>
-                  <div class="font-semibold text-sm text-stone-900">{{ rev.Name || 'Verified Client' }}</div>
-                  <div class="text-xs text-stone-500">Google Reviewer</div>
+                  <p class="font-bold text-slate-900">{{ review.Name }}</p>
+                  <p class="text-xs text-slate-500">{{ review.When }}</p>
                 </div>
+              </div>
+              <div class="flex text-amber-400 mb-4">
+                <UIcon v-for="i in 5" :key="i" name="i-lucide-star" class="size-3 fill-current" />
+              </div>
+              <p class="text-slate-600 italic flex-grow">"{{ review.Description || review.text_original || 'Excellent quality and service. Highly recommended builder.' }}"</p>
+              <div class="mt-6 flex items-center gap-2 text-xs font-semibold text-slate-400">
+                <UIcon name="i-lucide-badge-check" class="size-4" />
+                <span>Verified Customer</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Opening Hours -->
-      <section id="hours" class="py-20 lg:py-28 bg-white border-t border-stone-200">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="max-w-2xl mx-auto text-center space-y-4 mb-16">
-            <div class="inline-flex items-center gap-2 bg-(--brand-soft) text-(--brand-ink) px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide">
-              Schedule & Availability
-            </div>
-            <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900">
-              Opening Hours
-            </h2>
-            <p class="text-stone-600">
-              Our weekly schedule for project inquiries and client consultations.
-            </p>
-          </div>
-
-          <div class="max-w-xl mx-auto bg-stone-50 rounded-2xl border border-stone-200 overflow-hidden shadow-xs">
-            <div class="divide-y divide-stone-200">
-              <div v-for="(times, day) in (b?.open_hours || {})" :key="day" :class="['px-6 py-4 flex items-center justify-between text-sm', todayWeekday === day ? 'bg-amber-50/80 font-bold text-amber-900' : 'text-stone-700']">
-                <div class="flex items-center gap-2">
+      <!-- OPENING HOURS & LOCATION -->
+      <section class="py-24">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div class="grid gap-12 lg:grid-cols-2">
+            <!-- Opening Hours -->
+            <div class="rounded-2xl border border-slate-100 p-8 shadow-sm">
+              <h2 class="text-2xl font-bold mb-6 flex items-center gap-2">
+                <UIcon name="i-lucide-clock" class="size-6 text-(--brand)" />
+                Operating Hours
+              </h2>
+              <div class="space-y-4">
+                <div v-for="(hours, day) in b?.open_hours" :key="day" 
+                     class="flex justify-between items-center py-2 border-b border-slate-50 last:border-0"
+                     :class="{ 'font-bold text-(--brand)': todayDay === day }">
                   <span>{{ day }}</span>
-                  <span v-if="todayWeekday === day" class="text-xs bg-(--brand) text-white px-2 py-0.5 rounded-full font-normal">Today</span>
+                  <span class="text-slate-600">{{ hours[0] }}</span>
                 </div>
-                <div class="font-medium">
-                  <span v-for="t in times" :key="t">{{ t }}</span>
+              </div>
+              <div v-if="isMounted" class="mt-8 p-4 rounded-lg bg-(--brand-soft) text-(--brand-ink) text-sm font-medium flex items-center gap-2">
+                <div class="size-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                Serving Fresno daily from 6 AM to 9 PM
+              </div>
+            </div>
+
+            <!-- Location & Contact Details -->
+            <div>
+              <h2 class="text-2xl font-bold mb-6">Visit Our Office</h2>
+              <div class="space-y-6">
+                <div class="flex gap-4">
+                  <div class="size-10 flex shrink-0 items-center justify-center rounded-full bg-slate-100">
+                    <UIcon name="i-lucide-map-pin" class="size-5 text-(--brand)" />
+                  </div>
+                  <div>
+                    <p class="font-bold">Address</p>
+                    <p class="text-slate-600">{{ address || '2274 S Preuss Ave, Fresno, CA 93727' }}</p>
+                    <a :href="'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(address)" target="_blank" class="text-sm font-semibold text-(--brand) hover:underline mt-2 inline-block">Get Directions</a>
+                  </div>
+                </div>
+                <div v-if="phone" class="flex gap-4">
+                  <div class="size-10 flex shrink-0 items-center justify-center rounded-full bg-slate-100">
+                    <UIcon name="i-lucide-phone" class="size-5 text-(--brand)" />
+                  </div>
+                  <div>
+                    <p class="font-bold">Phone</p>
+                    <a :href="'tel:' + phone" class="text-slate-600 hover:text-(--brand)">{{ phone }}</a>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Map Embed Placeholder -->
+              <div class="mt-8 overflow-hidden rounded-2xl bg-slate-100 border border-slate-200 h-[300px] relative group">
+                <img src="https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?q=80&w=1200&auto=format&fit=crop" class="w-full h-full object-cover grayscale opacity-50 transition group-hover:grayscale-0 group-hover:opacity-100" />
+                <div class="absolute inset-0 flex items-center justify-center bg-white/60 backdrop-blur-sm p-6 text-center">
+                  <div>
+                    <UIcon name="i-lucide-map" class="size-12 text-slate-400 mb-4 mx-auto" />
+                    <p class="font-bold">Google Maps Iframe</p>
+                    <p class="text-sm text-slate-500 mb-4">View our location in Fresno</p>
+                    <UButton :to="b?.link" target="_blank" color="white" class="shadow-sm">Open in Maps</UButton>
+                  </div>
                 </div>
               </div>
             </div>
@@ -598,258 +519,89 @@ const currentYear = new Date().getFullYear()
         </div>
       </section>
 
-      <!-- Location Section -->
-      <section v-if="b?.complete_address" id="location" class="py-20 lg:py-28 bg-stone-100 border-t border-stone-200">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-            <div class="space-y-6">
-              <div class="inline-flex items-center gap-2 bg-(--brand-soft) text-(--brand-ink) px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide">
-                Visit Us
-              </div>
-              <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900">
-                Our Office Location
-              </h2>
-              <p class="text-stone-600">
-                Conveniently located in Fresno, California. Reach out or visit our office to discuss your building requirements in person.
+      <!-- CONTACT FORM SECTION -->
+      <section id="contact" class="scroll-mt-24 py-24 bg-slate-50">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div class="grid gap-16 lg:grid-cols-2">
+            <div>
+              <h2 class="text-3xl font-bold tracking-tight text-slate-900">Get a Free Estimate</h2>
+              <p class="mt-4 text-lg text-slate-600">
+                Ready to start your next building or remodeling project? Fill out the form, and we'll prepare the initial consultation. Our experts are ready to bring your vision to life.
               </p>
-
-              <div class="space-y-4 pt-2">
-                <div class="flex items-start gap-4">
-                  <div class="p-3 bg-white rounded-xl shadow-xs text-(--brand) border border-stone-200 shrink-0">
-                    <UIcon name="i-lucide-map-pin" class="size-6" />
+              
+              <div class="mt-12 space-y-8">
+                <div class="flex gap-4">
+                  <div class="size-12 flex shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
+                    <UIcon name="i-lucide-check-square" class="size-6 text-(--brand)" />
                   </div>
                   <div>
-                    <h3 class="font-semibold text-stone-900">Address</h3>
-                    <p class="text-stone-600 text-sm mt-0.5">
-                      {{ b.complete_address.street }}<br />
-                      {{ b.complete_address.city }}, {{ b.complete_address.state }} {{ b.complete_address.postal_code }}
-                    </p>
+                    <h3 class="font-bold">Trusted Quality</h3>
+                    <p class="text-slate-500">6 Verified 5-star reviews across Fresno.</p>
                   </div>
                 </div>
-
-                <div v-if="b?.phone" class="flex items-start gap-4">
-                  <div class="p-3 bg-white rounded-xl shadow-xs text-(--brand) border border-stone-200 shrink-0">
-                    <UIcon name="i-lucide-phone" class="size-6" />
+                <div class="flex gap-4">
+                  <div class="size-12 flex shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
+                    <UIcon name="i-lucide-calendar" class="size-6 text-(--brand)" />
                   </div>
                   <div>
-                    <h3 class="font-semibold text-stone-900">Phone</h3>
-                    <a :href="`tel:${b.phone}`" class="text-stone-600 text-sm mt-0.5 hover:text-(--brand) block">
-                      {{ b.phone }}
-                    </a>
-                  </div>
-                </div>
-              </div>
-
-              <div class="pt-4">
-                <a 
-                  :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.complete_address.street + ', ' + b.complete_address.city + ', ' + b.complete_address.state)}`" 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  class="inline-flex items-center gap-2 bg-stone-900 hover:bg-stone-800 text-white font-medium px-6 py-3 rounded-xl transition-colors text-sm"
-                >
-                  <UIcon name="i-lucide-navigation" class="size-4" />
-                  <span>Get Directions</span>
-                </a>
-              </div>
-            </div>
-
-            <div class="relative h-96 rounded-2xl overflow-hidden shadow-xl border border-stone-200 bg-white">
-              <iframe 
-                v-if="b?.latitude && b?.longitude"
-                :src="`https://maps.google.com/maps?q=${b.latitude},${b.longitude}&z=15&output=embed`"
-                class="w-full h-full border-0"
-                loading="lazy"
-                title="Office Location Map"
-              />
-              <div v-else class="w-full h-full flex items-center justify-center text-stone-400">
-                <UIcon name="i-lucide-map" class="size-16" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- FAQ Section -->
-      <section class="py-20 lg:py-28 bg-white border-t border-stone-200">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="text-center space-y-4 mb-16">
-            <div class="inline-flex items-center gap-2 bg-(--brand-soft) text-(--brand-ink) px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide">
-              Common Questions
-            </div>
-            <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900">
-              Frequently Asked Questions
-            </h2>
-            <p class="text-stone-600">
-              Find answers to common questions about our construction and remodeling services.
-            </p>
-          </div>
-
-          <div class="space-y-4">
-            <details class="group bg-stone-50 rounded-2xl border border-stone-200 p-6 [&_summary::-webkit-details-marker]:hidden">
-              <summary class="flex items-center justify-between cursor-pointer font-semibold text-stone-900 text-lg">
-                <span>What types of construction projects do you handle?</span>
-                <UIcon name="i-lucide-chevron-down" class="size-5 text-stone-500 transition-transform group-open:rotate-180" />
-              </summary>
-              <p class="mt-4 text-stone-600 text-sm leading-relaxed">
-                We specialize in custom home building, bathroom remodeling, kitchen remodeling, and general construction services tailored to residential and commercial needs in Fresno.
-              </p>
-            </details>
-
-            <details class="group bg-stone-50 rounded-2xl border border-stone-200 p-6 [&_summary::-webkit-details-marker]:hidden">
-              <summary class="flex items-center justify-between cursor-pointer font-semibold text-stone-900 text-lg">
-                <span>How can I schedule a consultation or request an estimate?</span>
-                <UIcon name="i-lucide-chevron-down" class="size-5 text-stone-500 transition-transform group-open:rotate-180" />
-              </summary>
-              <p class="mt-4 text-stone-600 text-sm leading-relaxed">
-                You can reach us directly by phone at {{ b?.phone || '(888) 213-9359' }} or fill out our contact form below to send us a direct message.
-              </p>
-            </details>
-
-            <details class="group bg-stone-50 rounded-2xl border border-stone-200 p-6 [&_summary::-webkit-details-marker]:hidden">
-              <summary class="flex items-center justify-between cursor-pointer font-semibold text-stone-900 text-lg">
-                <span>Where is Bravo Construction located?</span>
-                <UIcon name="i-lucide-chevron-down" class="size-5 text-stone-500 transition-transform group-open:rotate-180" />
-              </summary>
-              <p class="mt-4 text-stone-600 text-sm leading-relaxed">
-                Our office is located at {{ b?.complete_address?.street || '2274 S Preuss Ave' }}, {{ b?.complete_address?.city || 'Fresno' }}, {{ b?.complete_address?.state || 'California' }} {{ b?.complete_address?.postal_code || '93727' }}.
-              </p>
-            </details>
-
-            <details class="group bg-stone-50 rounded-2xl border border-stone-200 p-6 [&_summary::-webkit-details-marker]:hidden">
-              <summary class="flex items-center justify-between cursor-pointer font-semibold text-stone-900 text-lg">
-                <span>What are your business hours?</span>
-                <UIcon name="i-lucide-chevron-down" class="size-5 text-stone-500 transition-transform group-open:rotate-180" />
-              </summary>
-              <p class="mt-4 text-stone-600 text-sm leading-relaxed">
-                We are available Monday through Sunday from 6 AM to 9 PM to assist with your construction inquiries and project planning.
-              </p>
-            </details>
-          </div>
-        </div>
-      </section>
-
-      <!-- Contact Section & Form -->
-      <section id="contact" class="py-20 lg:py-28 bg-stone-100 border-t border-stone-200">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
-            <div class="space-y-6">
-              <div class="inline-flex items-center gap-2 bg-(--brand-soft) text-(--brand-ink) px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide">
-                Get in Touch
-              </div>
-              <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900">
-                Let's Discuss Your Project
-              </h2>
-              <p class="text-stone-600 leading-relaxed">
-                Ready to begin your custom build or remodeling project? Contact our professional team today through phone or by submitting the enquiry form.
-              </p>
-
-              <div class="space-y-4 pt-4">
-                <div v-if="b?.phone" class="flex items-center gap-4">
-                  <div class="p-3 bg-white rounded-xl shadow-xs text-(--brand) border border-stone-200">
-                    <UIcon name="i-lucide-phone" class="size-6" />
-                  </div>
-                  <div>
-                    <div class="text-xs text-stone-500 font-medium uppercase">Phone</div>
-                    <a :href="`tel:${b.phone}`" class="text-stone-900 font-semibold hover:text-(--brand)">{{ b.phone }}</a>
-                  </div>
-                </div>
-
-                <div v-if="b?.complete_address" class="flex items-center gap-4">
-                  <div class="p-3 bg-white rounded-xl shadow-xs text-(--brand) border border-stone-200">
-                    <UIcon name="i-lucide-map-pin" class="size-6" />
-                  </div>
-                  <div>
-                    <div class="text-xs text-stone-500 font-medium uppercase">Office</div>
-                    <div class="text-stone-900 font-semibold">{{ b.complete_address.street }}, {{ b.complete_address.city }}</div>
+                    <h3 class="font-bold">Flexible Scheduling</h3>
+                    <p class="text-slate-500">Available 6 AM – 9 PM, Monday through Sunday.</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- Contact Form -->
-            <div class="bg-white p-8 sm:p-10 rounded-2xl shadow-xl border border-stone-200">
-              <h3 class="text-2xl font-bold text-stone-900 mb-2">Send Us a Message</h3>
-              <p class="text-stone-600 text-sm mb-6">Fill out the form below and we'll help connect your enquiry.</p>
-
-              <form @submit.prevent="handleContactSubmit" class="space-y-4">
+            <div class="rounded-3xl bg-white p-8 shadow-xl border border-slate-100">
+              <form @submit.prevent="handleContact" class="space-y-4">
                 <!-- Honeypot -->
-                <div class="hidden" aria-hidden="true">
-                  <label for="website">Website</label>
-                  <input type="text" id="website" v-model="contactForm.website" tabindex="-1" autocomplete="off" />
+                <input type="text" v-model="form.website" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true" />
+                
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label for="name" class="block text-sm font-semibold mb-1 text-slate-700">Full Name *</label>
+                    <input type="text" id="name" v-model="form.name" required maxlength="100" 
+                           class="w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 outline-hidden focus:ring-2 focus:ring-(--brand)/20 focus:border-(--brand)" 
+                           placeholder="John Doe" />
+                  </div>
+                  <div>
+                    <label for="email" class="block text-sm font-semibold mb-1 text-slate-700">Email Address *</label>
+                    <input type="email" id="email" v-model="form.email" required maxlength="254" 
+                           class="w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 outline-hidden focus:ring-2 focus:ring-(--brand)/20 focus:border-(--brand)" 
+                           placeholder="john@example.com" />
+                  </div>
                 </div>
-
+                
                 <div>
-                  <label for="name" class="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-1">Your Name *</label>
-                  <input 
-                    type="text" 
-                    id="name" 
-                    v-model="contactForm.name" 
-                    required 
-                    maxlength="100"
-                    autocomplete="name"
-                    class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:outline-hidden focus:ring-2 focus:ring-(--brand) text-sm bg-stone-50"
-                    placeholder="John Doe"
-                  />
+                  <label for="phone" class="block text-sm font-semibold mb-1 text-slate-700">Phone Number (Optional)</label>
+                  <input type="tel" id="phone" v-model="form.phone" maxlength="30" 
+                         class="w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 outline-hidden focus:ring-2 focus:ring-(--brand)/20 focus:border-(--brand)" 
+                         placeholder="(555) 000-0000" />
                 </div>
-
+                
                 <div>
-                  <label for="email" class="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-1">Email Address *</label>
-                  <input 
-                    type="email" 
-                    id="email" 
-                    v-model="contactForm.email" 
-                    required 
-                    maxlength="254"
-                    autocomplete="email"
-                    class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:outline-hidden focus:ring-2 focus:ring-(--brand) text-sm bg-stone-50"
-                    placeholder="john@example.com"
-                  />
+                  <label for="message" class="block text-sm font-semibold mb-1 text-slate-700">Project Details *</label>
+                  <textarea id="message" v-model="form.message" required rows="4" maxlength="2000"
+                            class="w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 outline-hidden focus:ring-2 focus:ring-(--brand)/20 focus:border-(--brand)"
+                            placeholder="Tell us about your kitchen remodel, bathroom update, or custom home build."></textarea>
                 </div>
 
-                <div>
-                  <label for="phone-input" class="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-1">Phone Number (Optional)</label>
-                  <input 
-                    type="tel" 
-                    id="phone-input" 
-                    v-model="contactForm.phone" 
-                    maxlength="30"
-                    autocomplete="tel"
-                    class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:outline-hidden focus:ring-2 focus:ring-(--brand) text-sm bg-stone-50"
-                    placeholder="(555) 000-0000"
-                  />
+                <div v-if="formStatus === 'success'" class="p-4 rounded-xl bg-emerald-50 text-emerald-800 text-sm font-medium animate-in fade-in slide-in-from-top-2">
+                  <div class="flex gap-2">
+                    <UIcon name="i-lucide-check-circle" class="size-5 shrink-0" />
+                    <div>
+                      <p class="font-bold">Email Application Opened</p>
+                      <p>Your default email app should have opened. If not, contact us directly at <a :href="'tel:'+phone" class="underline">{{ phone }}</a>.</p>
+                    </div>
+                  </div>
                 </div>
 
-                <div>
-                  <label for="message" class="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-1">Message *</label>
-                  <textarea 
-                    id="message" 
-                    v-model="contactForm.message" 
-                    required 
-                    maxlength="2000"
-                    rows="4"
-                    class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:outline-hidden focus:ring-2 focus:ring-(--brand) text-sm bg-stone-50"
-                    placeholder="Tell us about your project..."
-                  />
-                </div>
-
-                <div v-if="contactError" class="text-red-600 text-sm font-medium" aria-live="polite">
-                  {{ contactError }}
-                </div>
-
-                <div v-if="contactStatus === 'success'" class="p-4 bg-emerald-50 text-emerald-800 rounded-xl text-sm font-medium" aria-live="polite">
-                  Your email app should have opened with your message. If it did not, contact us directly at info@bravoconstruction.local or call {{ b?.phone }}.
-                </div>
-
-                <button 
-                  type="submit" 
-                  class="w-full bg-(--brand) hover:bg-(--brand-dark) text-white font-semibold py-4 rounded-xl shadow-md transition-colors text-sm min-h-[44px]"
-                >
-                  Send Enquiry via Email App
+                <button type="submit" 
+                        :disabled="formStatus === 'sending'"
+                        class="w-full rounded-xl bg-(--brand) py-4 font-bold text-white shadow-lg transition duration-200 hover:bg-(--brand-dark) focus:ring-4 focus:ring-slate-100 disabled:opacity-50">
+                  <span v-if="formStatus === 'sending'">Opening Mail Client...</span>
+                  <span v-else>Open My Email App to Send</span>
                 </button>
-
-                <p class="text-xs text-stone-500 text-center mt-2">
-                  This form opens your email app with your message ready to send.
-                </p>
+                <p class="text-center text-xs text-slate-400">This form opens your email client with your message ready to send.</p>
               </form>
             </div>
           </div>
@@ -857,56 +609,118 @@ const currentYear = new Date().getFullYear()
       </section>
     </main>
 
-    <!-- Footer -->
-    <footer class="bg-stone-950 text-stone-400 py-16 border-t border-stone-800">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-10">
-        <div class="space-y-4 md:col-span-2">
-          <div class="text-xl font-bold text-white flex items-center gap-2">
-            <UIcon name="i-lucide-hard-hat" class="size-6 text-(--brand)" />
-            <span>{{ b?.title || 'Bravo Construction' }}</span>
+    <!-- FOOTER -->
+    <footer class="bg-white border-t border-slate-100 pt-20 pb-24 md:pb-12">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="grid gap-12 md:grid-cols-4">
+          <div class="md:col-span-1">
+            <span class="text-xl font-bold tracking-tight text-slate-900">{{ businessName }}</span>
+            <p class="mt-4 text-sm text-slate-500 leading-relaxed">
+              Fresno's premier construction partner for custom homes and luxury remodels. Delivering 5-star quality and reliable service across California.
+            </p>
           </div>
-          <p class="text-sm text-stone-400 max-w-sm leading-relaxed">
-            Professional construction services, custom home building, and kitchen & bathroom remodeling in {{ b?.complete_address?.city || 'Fresno' }}, California.
-          </p>
+          <div>
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-900">Quick Links</h3>
+            <ul class="mt-4 space-y-2">
+              <li v-for="link in navLinks" :key="link.to">
+                <a :href="link.to" class="text-sm text-slate-500 hover:text-(--brand)">{{ link.label }}</a>
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-900">Contact</h3>
+            <ul class="mt-4 space-y-2 text-sm text-slate-500">
+              <li v-if="phone"><a :href="'tel:'+phone" class="hover:text-(--brand)">{{ phone }}</a></li>
+              <li>{{ city }}, {{ b?.complete_address?.state }}</li>
+              <li>{{ address }}</li>
+            </ul>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-900">Follow Our Work</h3>
+            <div class="mt-4 flex gap-4">
+              <a :href="b?.link" target="_blank" rel="noopener noreferrer" class="size-10 flex items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-(--brand) hover:text-white transition-colors">
+                <UIcon name="i-lucide-map" class="size-5" />
+              </a>
+              <a v-if="b?.web_site" :href="b.web_site" target="_blank" rel="noopener noreferrer" class="size-10 flex items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-(--brand) hover:text-white transition-colors">
+                <UIcon name="i-lucide-globe" class="size-5" />
+              </a>
+            </div>
+          </div>
         </div>
-
-        <div class="space-y-3">
-          <h3 class="text-white font-semibold text-sm uppercase tracking-wider">Quick Links</h3>
-          <ul class="space-y-2 text-sm">
-            <li><a href="#about" class="hover:text-white transition-colors">About Us</a></li>
-            <li><a href="#services" class="hover:text-white transition-colors">Services</a></li>
-            <li><a href="#highlights" class="hover:text-white transition-colors">Highlights</a></li>
-            <li><a href="#reviews" class="hover:text-white transition-colors">Reviews</a></li>
-            <li><a href="#contact" class="hover:text-white transition-colors">Contact</a></li>
-          </ul>
+        <div class="mt-20 border-t border-slate-50 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
+          <p class="text-xs text-slate-400">© {{ new Date().getFullYear() }} {{ businessName }}. All rights reserved.</p>
+          <div v-if="b?.about?.[0]" class="flex gap-4 text-xs text-slate-400">
+             <span v-for="opt in b.about[0].options.filter(o => o.enabled)" :key="opt.name">
+               {{ opt.name }}
+             </span>
+          </div>
         </div>
-
-        <div class="space-y-3">
-          <h3 class="text-white font-semibold text-sm uppercase tracking-wider">Contact Info</h3>
-          <ul class="space-y-2 text-sm">
-            <li v-if="b?.phone"><a :href="`tel:${b.phone}`" class="hover:text-white">{{ b.phone }}</a></li>
-            <li v-if="b?.complete_address">{{ b.complete_address.street }}, {{ b.complete_address.city }}</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 mt-12 border-t border-stone-800/80 text-xs text-stone-500 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <p>&copy; {{ currentYear }} {{ b?.title || 'Bravo Construction' }}. All rights reserved.</p>
-        <p>Professional Construction & Remodeling Services</p>
       </div>
     </footer>
 
-    <!-- Mobile Sticky Action Bar -->
-    <div class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-stone-200 px-4 py-3 flex items-center justify-around gap-3 pb-[env(safe-area-inset-bottom)] shadow-lg">
-      <a v-if="b?.phone" :href="`tel:${b.phone}`" class="flex-1 flex items-center justify-center gap-2 bg-stone-100 hover:bg-stone-200 text-stone-900 font-semibold py-3 rounded-xl text-sm transition-colors">
-        <UIcon name="i-lucide-phone" class="size-4 text-(--brand)" />
-        <span>Call Now</span>
-      </a>
-      <a href="#contact" class="flex-1 flex items-center justify-center gap-2 bg-(--brand) hover:bg-(--brand-dark) text-white font-semibold py-3 rounded-xl text-sm transition-colors shadow-xs">
-        <UIcon name="i-lucide-mail" class="size-4" />
-        <span>Enquire</span>
-      </a>
+    <!-- MOBILE STICKY BAR -->
+    <div v-if="phone || b?.link" 
+         class="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-white/80 backdrop-blur-xl border-t border-slate-100 pb-[env(safe-area-inset-bottom)]">
+      <div class="grid grid-cols-2 gap-px bg-slate-100">
+        <a v-if="phone" :href="'tel:' + phone" class="flex flex-col items-center gap-1 bg-white py-3 text-(--brand)">
+          <UIcon name="i-lucide-phone" class="size-5" />
+          <span class="text-[10px] font-bold uppercase">Call Now</span>
+        </a>
+        <a v-if="b?.link" :href="b.link" target="_blank" class="flex flex-col items-center gap-1 bg-white py-3 text-slate-600">
+          <UIcon name="i-lucide-map" class="size-5" />
+          <span class="text-[10px] font-bold uppercase">Directions</span>
+        </a>
+      </div>
     </div>
+
   </div>
 </template>
-</template>
+
+<style>
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.8s ease-out forwards;
+}
+
+:root {
+  --brand: #0f172a;
+  --brand-dark: #020617;
+  --brand-soft: #f1f5f9;
+  --brand-ink: #1e293b;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Custom Slate Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f8fafc;
+}
+::-webkit-scrollbar-thumb {
+  background: #e2e8f0;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #cbd5e1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-smooth {
+    scroll-behavior: auto;
+  }
+  .animate-fade-in {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+</style>
